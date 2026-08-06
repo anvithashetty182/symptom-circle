@@ -25,21 +25,27 @@ Symptom Circle is a production-ready, community-driven health journey platform t
 - **Synthesized Insights**: Generates structured summaries (key findings, common treatments tried, average timeline, questions for your doctor) without diagnostic speculation.
 - **Safety Emergency Detector**: Built-in regex phrase detector instantly triggers emergency helpline alerts upon detecting critical medical symptoms (e.g., chest pain, stroke, severe distress).
 
-### 4. 🩺 Verified Doctor Portal (`/doctors`)
-- **Professional Registration**: Doctors register with license numbers, medical specialties, and hospital affiliations.
-- **Admin Credential Review**: Admin approval workflow for authenticating healthcare practitioners.
-- **Verified Badging**: Distinctive visual badge applied to doctor profiles, posts, and journal comments.
+### 4. 🩺 Verified Doctor Portal & Reviews (`/doctors`)
+- **Professional Registration & Verification**: Doctors register with license numbers, medical specialties, and hospital affiliations, followed by admin approval workflows.
+- **Specialized Doctor Dashboard (`/dashboard`)**: Tailored command center for medical practitioners to monitor verified responses, patient consultations, review breakdown, and clinical impact analytics.
+- **Doctor Reviews & Ratings (`/api/v1/reviews`)**: Patient review and star-rating system (1–5 stars with written feedback) for verified doctors, with automated aggregate rating updates.
+- **Verified Badging**: Distinctive visual badge applied to verified doctor profiles, community posts, and clinical comments.
 
-### 5. 🛡️ Safety & Admin Moderation Center (`/admin`)
+### 5. 🔑 Enhanced Auth & Password Strength Security
+- **Real-Time Password Strength Indicator**: Visual meter dynamically evaluating password entropy, length, uppercase/lowercase usage, numbers, and special characters.
+- **Secure Password Reset**: Multi-step password reset workflow with strength validation on password updates.
+- **Robust Error Handling**: Precise user-facing feedback for authentication errors and account protection.
+
+### 6. 🛡️ Safety & Admin Moderation Center (`/admin`)
 - **Reporting Workflow**: Users can report content for spam, harassment, or medical misinformation.
 - **Admin Control Panel**: Review reported content, approve/reject doctor applications, suspend/manage users, and inspect real-time platform metrics.
 - **Analytics Engine**: Real-time stats counting active users, public journeys, recovery rates, and top reported symptoms.
 
-### 6. 🔔 In-App Notifications (`/notifications`)
-- Real-time notification system for comments, post upvotes, and verification status updates.
+### 7. 🔔 In-App Notifications (`/notifications`)
+- Real-time notification system for comments, post upvotes, review submissions, and verification status updates.
 - Mark individual/all as read, with unread notification badge counter.
 
-### 7. 🔐 Security & Production Architecture
+### 8. 🔐 Security & Production Architecture
 - **Dual JWT Token Rotation**: Short-lived access tokens with sliding refresh token renewal via Axios HTTP interceptors.
 - **Database & Backend**: Express 5 + MongoDB + Mongoose with schema validation, indexes, and aggregation pipelines.
 - **Security Headers & Rate Limiting**: Helmet security, strict CORS policy, Winston logging, and API rate limiting.
