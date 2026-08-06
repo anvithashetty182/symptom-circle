@@ -25,17 +25,27 @@ const NotificationsPage = () => {
 
   const markReadMutation = useMutation({
     mutationFn: (id) => notificationsApi.markRead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications', 'notifications-count'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications-count'] });
+    },
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => notificationsApi.markAllRead(),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['notifications', 'notifications-count'] }); toast.success('All marked as read'); },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications-count'] });
+      toast.success('All caught up! ✓');
+    },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => notificationsApi.delete(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications-count'] });
+    },
   });
 
   const notifications = data?.data?.data?.notifications || [];

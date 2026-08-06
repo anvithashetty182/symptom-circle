@@ -65,7 +65,21 @@ const userSchema = new mongoose.Schema(
       allowSimilarMatching: { type: Boolean, default: true },
       anonymousPosting: { type: Boolean, default: true },
     },
+    // Patient Health Profile (all optional, backward-compatible)
+    bloodGroup: {
+      type: String,
+      enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', ''],
+      default: '',
+    },
+    knownAllergies: [{ type: String, trim: true }],
+    medicalConditions: [{ type: String, trim: true }],
+    emergencyContact: {
+      name: { type: String, default: '' },
+      phone: { type: String, default: '' },
+      relation: { type: String, default: '' },
+    },
     savedPosts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Post' }],
+
     notificationPreferences: {
       email: { type: Boolean, default: true },
       inApp: { type: Boolean, default: true },

@@ -16,6 +16,7 @@ const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
 const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
 const DashboardPage = lazy(() => import('./pages/dashboard/DashboardPage'));
+const DoctorDashboardPage = lazy(() => import('./pages/dashboard/DoctorDashboardPage'));
 const JournalsPage = lazy(() => import('./pages/journals/JournalsPage'));
 const JournalDetailPage = lazy(() => import('./pages/journals/JournalDetailPage'));
 const NewJournalPage = lazy(() => import('./pages/journals/NewJournalPage'));
@@ -54,6 +55,7 @@ function AnimatedRoutes() {
         {/* Protected */}
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+          <Route path="/doctor-dashboard" element={<ProtectedRoute requiredRole="doctor"><DoctorDashboardPage /></ProtectedRoute>} />
           <Route path="/journals" element={<ProtectedRoute><JournalsPage /></ProtectedRoute>} />
           <Route path="/journals/new" element={<ProtectedRoute><NewJournalPage /></ProtectedRoute>} />
           <Route path="/journals/:id" element={<ProtectedRoute><JournalDetailPage /></ProtectedRoute>} />

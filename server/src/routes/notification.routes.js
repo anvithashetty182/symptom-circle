@@ -35,7 +35,17 @@ router.get('/', protect, async (req, res, next) => {
   }
 });
 
-// Mark notification as read
+// Mark ALL as read — must be defined BEFORE /:id/read to avoid param collision
+router.patch('/mark-all-read', protect, async (req, res, next) => {
+  try {
+    await Notification.updateMany({ recipient: req.user._id, isRead: false }, { isRead: true });
+    sendSuccess(res, {}, 'All notifications marked as read');
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Mark single notification as read
 router.patch('/:id/read', protect, async (req, res, next) => {
   try {
     await Notification.findOneAndUpdate(
@@ -43,16 +53,6 @@ router.patch('/:id/read', protect, async (req, res, next) => {
       { isRead: true }
     );
     sendSuccess(res, {}, 'Notification marked as read');
-  } catch (error) {
-    next(error);
-  }
-});
-
-// Mark all as read
-router.patch('/mark-all-read', protect, async (req, res, next) => {
-  try {
-    await Notification.updateMany({ recipient: req.user._id, isRead: false }, { isRead: true });
-    sendSuccess(res, {}, 'All notifications marked as read');
   } catch (error) {
     next(error);
   }

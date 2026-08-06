@@ -72,6 +72,11 @@ const journalSchema = new mongoose.Schema(
     startDate: { type: Date, default: Date.now },
     endDate: { type: Date },
     communityPost: { type: mongoose.Schema.Types.ObjectId, ref: 'Post' },
+    reviewStatus: {
+      type: String,
+      enum: ['none', 'pending', 'reviewed', 'closed'],
+      default: 'none',
+    },
   },
   {
     timestamps: true,

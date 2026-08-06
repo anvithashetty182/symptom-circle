@@ -25,6 +25,21 @@ const doctorSchema = new mongoose.Schema(
     yearsOfExperience: { type: Number, min: 0 },
     institution: { type: String, trim: true },
     bio: { type: String, maxlength: 1000 },
+    qualification: { type: String, trim: true, default: '' },
+    languages: [{ type: String, trim: true }],
+    consultationMode: {
+      type: String,
+      enum: ['online', 'in-person', 'both', ''],
+      default: '',
+    },
+    availability: {
+      isAvailable: { type: Boolean, default: true },
+      schedule: { type: String, default: '' },
+    },
+    certificateDocument: {
+      url: { type: String, default: '' },
+      publicId: { type: String, default: '' },
+    },
     verificationStatus: {
       type: String,
       enum: ['pending', 'approved', 'rejected'],

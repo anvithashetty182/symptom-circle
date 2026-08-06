@@ -2,14 +2,25 @@ import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
-import { journalsApi, aiApi } from '../../api';
+import { journalsApi, aiApi, reviewsApi } from '../../api';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   ArrowLeft, Plus, Trash2, Calendar, Activity, Stethoscope,
   FlaskConical, HeartPulse, Pill, TrendingUp, FileText, Loader2,
-  Sparkles, ChevronDown, ChevronUp, Globe, Lock,
+  Sparkles, ChevronDown, ChevronUp, Globe, Lock, Share2, Brain,
+  BarChart2, Smile, Meh, Frown, ShieldCheck, CheckCircle2, AlertTriangle,
+  X, Send,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
+
+const MOOD_CONFIG = {
+  great:    { color: 'oklch(0.47 0.12 150)', label: 'Great',    icon: Smile  },
+  good:     { color: 'oklch(0.55 0.24 150)', label: 'Good',     icon: Smile  },
+  neutral:  { color: 'oklch(0.55 0.24 45)',  label: 'Neutral',  icon: Meh    },
+  bad:      { color: 'oklch(0.58 0.22 15)',  label: 'Bad',      icon: Frown  },
+  terrible: { color: 'oklch(0.50 0.24 15)',  label: 'Terrible', icon: Frown  },
+};
 
 const ENTRY_TYPES = [
   { value: 'symptom',     label: 'Symptom Log',    icon: Activity,     color: 'oklch(0.55 0.24 280)' },
@@ -31,16 +42,29 @@ const STATUS_META = {
 
 const JournalDetailPage = () => {
   const { id } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showAddEntry, setShowAddEntry] = useState(false);
   const [selectedType, setSelectedType] = useState('symptom');
   const [entryForm, setEntryForm] = useState({ title: '', description: '', date: new Date().toISOString().split('T')[0] });
   const [showSimilar, setShowSimilar] = useState(false);
   const [expandedEntries, setExpandedEntries] = useState({});
+  const [showAiSummary, setShowAiSummary] = useState(false);
+  const [showMoodChart, setShowMoodChart] = useState(false);
+
+  // Doctor Review modal state
+  const [showReviewRequestModal, setShowReviewRequestModal] = useState(false);
+  const [patientNote, setPatientNote] = useState('');
 
   const { data, isLoading } = useQuery({
     queryKey: ['journal', id],
     queryFn: () => journalsApi.getById(id),
+  });
+
+  const { data: reviewData } = useQuery({
+    queryKey: ['journal-reviews', id],
+    queryFn: () => reviewsApi.getJournalReviews(id),
   });
 
   const { data: similarData, isLoading: similarLoading, refetch: fetchSimilar } = useQuery({
@@ -48,6 +72,16 @@ const JournalDetailPage = () => {
     queryFn: () => journalsApi.getSimilar(id),
     enabled: false,
   });
+
+  const { data: aiSummaryData, isLoading: aiSummaryLoading, refetch: fetchAiSummary } = useQuery({
+    queryKey: ['ai-summary', id],
+    queryFn: () => aiApi.getJourneySummary(id),
+    enabled: false,
+  });
+
+  const aiSummary = aiSummaryData?.data?.data;
+  const reviews = reviewData?.data?.data?.reviews || [];
+  const latestReview = reviews[0];
 
   const addEntryMutation = useMutation({
     mutationFn: (entry) => journalsApi.addEntry(id, entry),
@@ -65,9 +99,19 @@ const JournalDetailPage = () => {
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['journal', id] }); toast.success('Entry removed'); },
   });
 
-  const updateMutation = useMutation({
-    mutationFn: (updates) => journalsApi.update(id, updates),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['journal', id] }); toast.success('Journal updated'); },
+  // Request review mutation
+  const requestReviewMutation = useMutation({
+    mutationFn: (data) => reviewsApi.requestReview(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['journal', id] });
+      queryClient.invalidateQueries({ queryKey: ['journal-reviews', id] });
+      toast.success('Doctor review requested! Doctors will be notified.');
+      setShowReviewRequestModal(false);
+      setPatientNote('');
+    },
+    onError: (err) => {
+      toast.error(err.response?.data?.message || 'Failed to request doctor review');
+    },
   });
 
   const journal = data?.data?.data?.journal;
@@ -95,6 +139,11 @@ const JournalDetailPage = () => {
     addEntryMutation.mutate({ type: selectedType, ...entryForm });
   };
 
+  const handleRequestReview = (e) => {
+    e.preventDefault();
+    requestReviewMutation.mutate({ journalId: id, patientNote });
+  };
+
   return (
     <div style={{ maxWidth: '800px', margin: '0 auto', padding: '40px 24px' }}>
       <Link to="/journals" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#71717a', textDecoration: 'none', fontSize: '0.875rem', marginBottom: '28px' }}>
@@ -108,6 +157,16 @@ const JournalDetailPage = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
               <h1 style={{ fontFamily: 'Fraunces, serif', fontSize: '2rem', fontWeight: 700, color: '#09090b' }}>{journal.title}</h1>
               <span style={{ padding: '3px 12px', borderRadius: '999px', fontSize: '0.8125rem', fontWeight: 600, background: sm.bg, color: sm.color }}>{sm.label}</span>
+              {journal.reviewStatus === 'pending' && (
+                <span style={{ padding: '3px 12px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700, background: 'oklch(0.97 0.03 45)', color: 'oklch(0.55 0.24 45)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <Stethoscope size={12} /> Doctor Review Pending
+                </span>
+              )}
+              {journal.reviewStatus === 'reviewed' && (
+                <span style={{ padding: '3px 12px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700, background: 'oklch(0.97 0.02 150)', color: 'oklch(0.40 0.12 150)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <ShieldCheck size={12} /> Doctor Reviewed ✓
+                </span>
+              )}
             </div>
             {journal.primarySymptoms?.length > 0 && (
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
@@ -120,14 +179,44 @@ const JournalDetailPage = () => {
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>{journal.isPublic ? <><Globe size={13} /> Public</> : <><Lock size={13} /> Private</>}</span>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {journal.reviewStatus === 'none' && user?.role === 'patient' && (
+              <button
+                onClick={() => setShowReviewRequestModal(true)}
+                className="btn btn-primary"
+                style={{ fontSize: '0.875rem', background: 'oklch(0.40 0.14 150)', borderColor: 'oklch(0.40 0.14 150)' }}
+              >
+                <Stethoscope size={15} /> Request Doctor Review
+              </button>
+            )}
+            <button
+              onClick={() => { setShowAiSummary(!showAiSummary); if (!showAiSummary) fetchAiSummary(); }}
+              className="btn btn-secondary"
+              style={{ fontSize: '0.875rem' }}
+            >
+              <Brain size={15} /> AI Summary
+            </button>
             <button
               onClick={() => { setShowSimilar(!showSimilar); if (!showSimilar) fetchSimilar(); }}
               className="btn btn-secondary"
               style={{ fontSize: '0.875rem' }}
             >
-              <Sparkles size={15} /> Similar journeys
+              <Sparkles size={15} /> Similar
             </button>
+            <button
+              onClick={() => setShowMoodChart(!showMoodChart)}
+              className="btn btn-secondary"
+              style={{ fontSize: '0.875rem' }}
+            >
+              <BarChart2 size={15} /> Mood Chart
+            </button>
+            <Link
+              to={`/community/new?journalId=${id}&title=${encodeURIComponent(journal?.title || '')}`}
+              className="btn btn-secondary"
+              style={{ fontSize: '0.875rem' }}
+            >
+              <Share2 size={15} /> Share to Community
+            </Link>
             <button onClick={() => setShowAddEntry(!showAddEntry)} className="btn btn-primary" style={{ fontSize: '0.875rem' }}>
               <Plus size={15} /> Add entry
             </button>
@@ -135,13 +224,144 @@ const JournalDetailPage = () => {
         </div>
       </motion.div>
 
+      {/* Doctor Review Display Box */}
+      {latestReview && latestReview.status === 'reviewed' && (
+        <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: '28px' }}>
+          <div style={{
+            background: 'linear-gradient(135deg, oklch(0.97 0.02 150), oklch(0.95 0.04 150))',
+            border: '1.5px solid oklch(0.86 0.10 150 / 0.5)',
+            borderRadius: '20px',
+            padding: '24px 28px',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <ShieldCheck size={22} style={{ color: 'oklch(0.40 0.14 150)' }} />
+                <h3 style={{ fontFamily: 'Fraunces, serif', fontSize: '1.15rem', fontWeight: 700, color: '#09090b' }}>
+                  Verified Doctor Review
+                </h3>
+              </div>
+              <span style={{ fontSize: '0.8rem', color: '#71717a', fontWeight: 500 }}>
+                Reviewed by Dr. {latestReview.doctor?.name || 'Verified Specialist'}
+              </span>
+            </div>
+
+            <div style={{ fontSize: '0.925rem', color: '#27272a', lineHeight: 1.65, marginBottom: '16px' }}>
+              {latestReview.educationalNotes}
+            </div>
+
+            {latestReview.suggestedNextSteps?.length > 0 && (
+              <div style={{ marginBottom: '12px' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'oklch(0.40 0.14 150)', textTransform: 'uppercase', marginBottom: '4px' }}>Suggested Next Steps</div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {latestReview.suggestedNextSteps.map((step, idx) => (
+                    <span key={idx} style={{ background: 'white', border: '1px solid oklch(0.86 0.10 150 / 0.4)', borderRadius: '8px', padding: '4px 10px', fontSize: '0.8125rem', color: '#3f3f46' }}>
+                      ✓ {step}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {latestReview.recommendedSpecialistType && (
+              <div style={{ fontSize: '0.85rem', color: '#3f3f46', marginTop: '8px' }}>
+                <strong>Recommended Specialist:</strong> {latestReview.recommendedSpecialistType}
+              </div>
+            )}
+
+            {latestReview.safetyWarnings?.length > 0 && (
+              <div style={{ marginTop: '12px', background: 'oklch(0.97 0.03 45)', border: '1px solid oklch(0.88 0.08 45 / 0.4)', borderRadius: '10px', padding: '10px 14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'oklch(0.55 0.24 45)', fontWeight: 700, fontSize: '0.8rem', marginBottom: '2px' }}>
+                  <AlertTriangle size={14} /> Important Safety Notes
+                </div>
+                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.8125rem', color: '#52525b' }}>
+                  {latestReview.safetyWarnings.map((w, idx) => <li key={idx}>{w}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      {/* AI Summary Panel */}
+      <AnimatePresence>
+        {showAiSummary && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden', marginBottom: '20px' }}>
+            <div style={{ background: 'linear-gradient(135deg, oklch(0.97 0.02 280), oklch(0.97 0.01 15))', border: '1.5px solid oklch(0.86 0.10 280 / 0.4)', borderRadius: '16px', padding: '22px 26px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+                <Brain size={20} style={{ color: 'oklch(0.55 0.24 280)' }} />
+                <h3 style={{ fontWeight: 700, color: '#09090b', fontSize: '1rem' }}>AI Journey Summary</h3>
+              </div>
+              {aiSummaryLoading && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#71717a', fontSize: '0.9rem' }}>
+                  <Loader2 size={16} className="animate-spin" /> Analyzing your journey...
+                </div>
+              )}
+              {!aiSummaryLoading && !aiSummary && (
+                <p style={{ color: '#71717a', fontSize: '0.9rem' }}>No AI summary available yet. Add more journal entries to generate insights.</p>
+              )}
+              {!aiSummaryLoading && aiSummary && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {aiSummary.summary && <p style={{ color: '#3f3f46', lineHeight: 1.7, fontSize: '0.9375rem' }}>{aiSummary.summary}</p>}
+                  {aiSummary.keyInsights?.length > 0 && (
+                    <div>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'oklch(0.55 0.24 280)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Key Insights</div>
+                      <ul style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        {aiSummary.keyInsights.map((insight, i) => (
+                          <li key={i} style={{ color: '#52525b', fontSize: '0.875rem', lineHeight: 1.6 }}>{insight}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p style={{ fontSize: '0.75rem', color: '#a1a1aa', margin: 0 }}>⚕️ AI-generated insights — not medical advice.</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mood Chart Panel */}
+      <AnimatePresence>
+        {showMoodChart && (() => {
+          const moodEntries = (journal?.entries || []).filter(e => e.mood);
+          const moodCounts = moodEntries.reduce((acc, e) => { acc[e.mood] = (acc[e.mood] || 0) + 1; return acc; }, {});
+          const maxCount = Math.max(...Object.values(moodCounts), 1);
+          return (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden', marginBottom: '20px' }}>
+              <div style={{ background: 'white', border: '1px solid #e4e4e7', borderRadius: '16px', padding: '22px 26px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px' }}>
+                  <BarChart2 size={18} style={{ color: 'oklch(0.55 0.24 280)' }} />
+                  <h3 style={{ fontWeight: 700, color: '#09090b', fontSize: '1rem' }}>Mood Overview</h3>
+                </div>
+                {moodEntries.length === 0 ? (
+                  <p style={{ color: '#a1a1aa', fontSize: '0.875rem' }}>No mood data recorded yet. Add entries with mood to see your chart.</p>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '16px', height: '100px' }}>
+                    {Object.entries(MOOD_CONFIG).map(([key, cfg]) => {
+                      const count = moodCounts[key] || 0;
+                      const pct = (count / maxCount) * 100;
+                      return (
+                        <div key={key} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: cfg.color }}>{count}</div>
+                          <div style={{ width: '100%', height: `${Math.max(pct, 4)}%`, background: cfg.color + '30', border: `1.5px solid ${cfg.color}`, borderRadius: '6px 6px 0 0', minHeight: '4px', transition: 'height 0.4s' }} />
+                          <div style={{ fontSize: '0.7rem', color: '#71717a', textAlign: 'center' }}>{cfg.label}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
+
       {/* Add Entry Panel */}
       <AnimatePresence>
         {showAddEntry && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden', marginBottom: '24px' }}>
             <div style={{ background: 'white', border: '1.5px solid oklch(0.86 0.10 280)', borderRadius: '16px', padding: '24px' }}>
               <h3 style={{ fontWeight: 700, color: '#09090b', marginBottom: '16px' }}>Add Timeline Entry</h3>
-              {/* Type selector */}
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
                 {ENTRY_TYPES.map(({ value, label, icon: Icon, color }) => (
                   <button key={value} type="button" onClick={() => setSelectedType(value)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '6px 12px', borderRadius: '8px', border: `1.5px solid ${selectedType === value ? color : '#e4e4e7'}`, background: selectedType === value ? color + '18' : 'white', color: selectedType === value ? color : '#71717a', cursor: 'pointer', fontWeight: 500, fontSize: '0.8125rem', transition: 'all 0.15s' }}>
@@ -209,7 +429,6 @@ const JournalDetailPage = () => {
           </div>
         ) : (
           <>
-            {/* Vertical line */}
             <div style={{ position: 'absolute', left: '19px', top: '24px', bottom: '24px', width: '2px', background: '#e4e4e7', zIndex: 0 }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
               {entries.map((entry, i) => {
@@ -217,11 +436,9 @@ const JournalDetailPage = () => {
                 const expanded = expandedEntries[entry._id];
                 return (
                   <motion.div key={entry._id} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }} style={{ display: 'flex', gap: '16px', paddingBottom: '20px', position: 'relative' }}>
-                    {/* Dot */}
                     <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'white', border: `2px solid ${et.color}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, zIndex: 1, boxShadow: '0 0 0 4px white' }}>
                       <et.icon size={18} style={{ color: et.color }} />
                     </div>
-                    {/* Card */}
                     <div style={{ flex: 1, background: 'white', border: '1px solid #e4e4e7', borderRadius: '12px', padding: '16px 20px', minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
                         <div style={{ flex: 1 }}>
@@ -249,6 +466,94 @@ const JournalDetailPage = () => {
           </>
         )}
       </div>
+
+      {/* Request Doctor Review Modal */}
+      <AnimatePresence>
+        {showReviewRequestModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(9, 9, 11, 0.5)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '24px',
+              zIndex: 100,
+            }}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              style={{
+                background: 'white',
+                borderRadius: '24px',
+                padding: '32px',
+                maxWidth: '500px',
+                width: '100%',
+                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Stethoscope size={22} style={{ color: 'oklch(0.40 0.14 150)' }} />
+                  <h2 style={{ fontFamily: 'Fraunces, serif', fontSize: '1.25rem', fontWeight: 700, color: '#09090b' }}>
+                    Request Doctor Review
+                  </h2>
+                </div>
+                <button
+                  onClick={() => setShowReviewRequestModal(false)}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#71717a' }}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <p style={{ color: '#52525b', fontSize: '0.875rem', marginBottom: '16px' }}>
+                Submit this journal to verified doctors on Symptom Circle to receive educational insights, suggested next steps, and specialist recommendations.
+              </p>
+
+              <form onSubmit={handleRequestReview} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: '#09090b', marginBottom: '6px' }}>
+                    Notes for the reviewing doctor (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={patientNote}
+                    onChange={(e) => setPatientNote(e.target.value)}
+                    placeholder="e.g. I am concerned about the duration of my fatigue after exercise..."
+                    className="input-base"
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowReviewRequestModal(false)}
+                    className="btn btn-secondary"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={requestReviewMutation.isPending}
+                    className="btn btn-primary"
+                    style={{ background: 'oklch(0.40 0.14 150)', borderColor: 'oklch(0.40 0.14 150)' }}
+                  >
+                    <Send size={15} /> Submit Request
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

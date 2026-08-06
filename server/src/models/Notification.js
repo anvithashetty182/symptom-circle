@@ -16,6 +16,9 @@ const notificationSchema = new mongoose.Schema(
       enum: [
         'comment', 'upvote', 'similar_found', 'system',
         'doctor_verified', 'post_featured', 'welcome', 'report_resolved',
+        'journal_review_requested', 'journal_reviewed', 'doctor_reply',
+        'verification_approved', 'profile_updated', 'journal_uploaded',
+        'ai_report_generated',
       ],
       required: true,
     },

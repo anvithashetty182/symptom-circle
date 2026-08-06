@@ -1,8 +1,12 @@
 const express = require('express');
 const router = express.Router();
+const multer = require('multer');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 const { sendSuccess } = require('../utils/response');
+const { uploadImage, deleteImage } = require('../config/cloudinary');
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 // Get user profile
 router.get('/profile', protect, async (req, res, next) => {
@@ -16,7 +20,12 @@ router.get('/profile', protect, async (req, res, next) => {
 // Update profile
 router.put('/profile', protect, async (req, res, next) => {
   try {
-    const allowedFields = ['name', 'bio', 'location', 'age', 'gender', 'privacySettings', 'notificationPreferences', 'onboardingCompleted'];
+    const allowedFields = [
+      'name', 'bio', 'location', 'age', 'gender',
+      'privacySettings', 'notificationPreferences', 'onboardingCompleted',
+      // Patient health profile fields
+      'bloodGroup', 'knownAllergies', 'medicalConditions', 'emergencyContact',
+    ];
     const updates = {};
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) updates[field] = req.body[field];
@@ -26,6 +35,32 @@ router.put('/profile', protect, async (req, res, next) => {
       .select('-password -refreshToken');
 
     sendSuccess(res, { user }, 'Profile updated');
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Upload avatar
+router.put('/profile/avatar', protect, upload.single('avatar'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ success: false, message: 'No image file provided' });
+
+    // Delete old avatar if exists
+    if (req.user.avatar?.publicId) {
+      await deleteImage(req.user.avatar.publicId);
+    }
+
+    const result = await uploadImage(req.file.buffer, 'symptom-circle/avatars', {
+      transformation: [{ width: 300, height: 300, crop: 'fill', gravity: 'face' }],
+    });
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { avatar: { url: result.secure_url, publicId: result.public_id } },
+      { new: true }
+    ).select('-password -refreshToken');
+
+    sendSuccess(res, { user }, 'Avatar updated');
   } catch (error) {
     next(error);
   }

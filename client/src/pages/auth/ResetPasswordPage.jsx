@@ -4,8 +4,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react';
+import { Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react';
 import { authApi } from '../../api';
+import PasswordStrengthMeter from '../../components/ui/PasswordStrengthMeter';
 import toast from 'react-hot-toast';
 
 const schema = z.object({
@@ -20,7 +21,8 @@ const ResetPasswordPage = () => {
   const [done, setDone] = useState(false);
   const token = searchParams.get('token');
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema) });
+  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(schema) });
+  const passwordValue = watch('password') || '';
 
   const onSubmit = async ({ password }) => {
     try {
@@ -67,6 +69,7 @@ const ResetPasswordPage = () => {
                     </button>
                   </div>
                   {errors.password && <p style={{ color: 'oklch(0.58 0.22 15)', fontSize: '0.8125rem', marginTop: '4px' }}>{errors.password.message}</p>}
+                  <PasswordStrengthMeter password={passwordValue} />
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: '#3f3f46', marginBottom: '6px' }}>Confirm Password</label>

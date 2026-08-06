@@ -3,27 +3,30 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart, BookOpen, Users, Sparkles, Bell, User,
-  Menu, X, LogOut, ChevronDown, Shield,
+  Menu, X, LogOut, ChevronDown, Shield, Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import { notificationsApi } from '../api';
 import toast from 'react-hot-toast';
 
-const navLinks = [
-  { to: '/dashboard', label: 'Dashboard', icon: Heart },
-  { to: '/journals', label: 'My Journey', icon: BookOpen },
-  { to: '/community', label: 'Community', icon: Users },
-  { to: '/ai-search', label: 'AI Search', icon: Sparkles },
-];
-
-const Navbar = () => {
+export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  const isDoctor = user?.role === 'doctor';
+  const isAdmin = user?.role === 'admin';
+
+  const navLinks = [
+    { to: isDoctor ? '/doctor-dashboard' : '/dashboard', label: isDoctor ? 'Doctor Dashboard' : 'Dashboard', icon: isDoctor ? Stethoscope : Heart },
+    { to: '/journals', label: 'My Journey', icon: BookOpen },
+    { to: '/community', label: 'Community', icon: Users },
+    { to: '/ai-search', label: 'AI Search', icon: Sparkles },
+  ];
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 12);
@@ -182,11 +185,16 @@ const Navbar = () => {
                   >
                     <div style={{
                       width: '28px', height: '28px', borderRadius: '50%',
-                      background: 'linear-gradient(135deg, oklch(0.55 0.24 280), oklch(0.58 0.22 15))',
+                      background: user?.avatar?.url ? 'none' : 'linear-gradient(135deg, oklch(0.55 0.24 280), oklch(0.58 0.22 15))',
+                      overflow: 'hidden',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       color: 'white', fontSize: '0.75rem', fontWeight: 700,
                     }}>
-                      {user?.name?.charAt(0)?.toUpperCase()}
+                      {user?.avatar?.url ? (
+                        <img src={user.avatar.url} alt={user.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ) : (
+                        user?.name?.charAt(0)?.toUpperCase()
+                      )}
                     </div>
                     <span className="hidden md:block">{user?.name?.split(' ')[0]}</span>
                     <ChevronDown size={14} />
@@ -201,7 +209,7 @@ const Navbar = () => {
                         transition={{ duration: 0.15 }}
                         style={{
                           position: 'absolute', top: 'calc(100% + 8px)', right: 0,
-                          minWidth: '180px',
+                          minWidth: '190px',
                           background: 'white',
                           border: '1px solid #e4e4e7',
                           borderRadius: '12px',
@@ -213,7 +221,12 @@ const Navbar = () => {
                         <Link to="/profile" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', textDecoration: 'none', color: '#3f3f46', fontSize: '0.875rem' }}>
                           <User size={15} /> Profile
                         </Link>
-                        {user?.role === 'admin' && (
+                        {isDoctor && (
+                          <Link to="/doctor-dashboard" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', textDecoration: 'none', color: 'oklch(0.40 0.14 150)', fontWeight: 600, fontSize: '0.875rem' }}>
+                            <Stethoscope size={15} /> Doctor Dashboard
+                          </Link>
+                        )}
+                        {isAdmin && (
                           <Link to="/admin" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 14px', textDecoration: 'none', color: '#3f3f46', fontSize: '0.875rem' }}>
                             <Shield size={15} /> Admin
                           </Link>
@@ -289,6 +302,4 @@ const Navbar = () => {
       </AnimatePresence>
     </>
   );
-};
-
-export default Navbar;
+}

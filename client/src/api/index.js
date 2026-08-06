@@ -13,8 +13,32 @@ export const authApi = {
 export const usersApi = {
   getProfile: () => api.get('/users/profile'),
   updateProfile: (data) => api.put('/users/profile', data),
+  uploadAvatar: (formData) => api.put('/users/profile/avatar', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }),
   changePassword: (data) => api.put('/users/password', data),
   getPublicProfile: (userId) => api.get(`/users/${userId}`),
+};
+
+export const doctorsApi = {
+  apply: (data) => api.post('/doctors/apply', data),
+  getMe: () => api.get('/doctors/me'),
+  updateProfile: (data) => api.put('/doctors/profile', data),
+  uploadCertificate: (formData) => api.post('/doctors/certificate', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  }),
+  getDashboardStats: () => api.get('/doctors/dashboard-stats'),
+  getVerifiedDoctors: (params) => api.get('/doctors', { params }),
+};
+
+export const reviewsApi = {
+  requestReview: (data) => api.post('/reviews/request', data),
+  getMyReviews: (params) => api.get('/reviews/my-reviews', { params }),
+  getPendingReviews: (params) => api.get('/reviews/pending', { params }),
+  getDoctorReviews: (params) => api.get('/reviews/doctor-reviews', { params }),
+  submitReview: (id, data) => api.patch(`/reviews/${id}/submit`, data),
+  closeReview: (id) => api.patch(`/reviews/${id}/close`),
+  getJournalReviews: (journalId) => api.get(`/reviews/journal/${journalId}`),
 };
 
 export const journalsApi = {
